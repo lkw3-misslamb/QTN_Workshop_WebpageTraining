@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>水果串字大挑戰</title>
+  <style>
+    :root {
+      --bg-color: #fff8eb;
+      --card-bg: #ffffff;
+      --primary: #ff8a3d;
+      --primary-hover: #f27422;
+      --secondary: #4ecdc4;
+      --text-main: #2d3436;
+      --text-muted: #636e72;
+      --correct: #2ecc71;
+      --correct-bg: #e8f8f0;
+      --wrong: #ff6b6b;
+      --wrong-bg: #ffeded;
+      --border: #dfe6e9;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      user-select: none;
+    }
+
+    /* 固定尺寸主遊戲框，避免任何狀態切換造成跳動 */
+    .game-container {
+      width: 100%;
+      max-width: 520px;
+      height: 600px;
+      background: var(--card-bg);
+      border-radius: 24px;
+      box-shadow: 0 12px 30px rgba(255, 138, 61, 0.15);
+      border: 3px solid #ffe4c4;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 頂部資訊列（固定高度） */
+    .top-bar {
+      height: 68px;
+      padding: 0 24px;
+      background: #fff3e0;
+      border-bottom: 2px solid #ffe4c4;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      background: #ffffff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      min-width: 115px;
+      text-align: center;
+    }
+
+    .timer-badge {
+      color: #e17055;
+    }
+
+    .timer-badge.urgent {
+      background: #ffeded;
+      color: #d63031;
+      animation: pulse 0.8s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+
+    /* 中央主要內容區（固定高度與精準網格分配） */
+    .main-area {
+      flex: 1;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 視圖切換 */
+    .view {
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* 開始畫面與結束畫面 */
+    .center-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .hero-emoji {
+      font-size: 84px;
+      line-height: 1;
+    }
+
+    h1 {
+      font-size: 32px;
+      color: var(--primary);
+      letter-spacing: 1px;
+    }
+
+    .desc {
+      font-size: 18px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .score-display {
+      font-size: 48px;
+      font-weight: 800;
+      color: var(--primary);
+      margin: 8px 0;
+    }
+
+    /* 題目區各區塊固定高度，杜絕版面跳動 */
+    .fruit-display {
+      height: 145px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fruit-icon {
+      font-size: 82px;
+      line-height: 1.1;
+    }
+
+    .chinese-hint {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* 單字顯示區（固定高度） */
+    .word-box {
+      height: 76px;
+      width: 100%;
+      background: #f8f9fa;
+      border-radius: 16px;
+      border: 2px dashed #cbd5e1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: 6px;
+      color: var(--text-main);
+      font-family: "Courier New", Courier, monospace;
+    }
+
+    .word-box .blank {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+
+    .word-box .filled-correct {
+      color: var(--correct);
+    }
+
+    .word-box .filled-wrong {
+      color: var(--wrong);
+    }
+
+    /* 回饋訊息區（固定高度） */
+    .feedback-bar {
+      height: 36px;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .feedback-correct {
+      color: var(--correct);
+    }
+
+    .feedback-wrong {
+      color: var(--wrong);
+    }
+
+    /* 3 個字母選項區（固定高度） */
+    .options-grid {
+      height: 84px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .option-btn {
+      height: 100%;
+      background: #ffffff;
+      border: 3px solid var(--border);
+      border-radius: 16px;
+      font-size: 34px;
+      font-weight: 800;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: #fff8f2;
+      transform: translateY(-2px);
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+      opacity: 0.75;
+    }
+
+    .option-btn.correct {
+      background: var(--correct-bg);
+      border-color: var(--correct);
+      color: var(--correct);
+      opacity: 1;
+    }
+
+    .option-btn.wrong {
+      background: var(--wrong-bg);
+      border-color: var(--wrong);
+      color: var(--wrong);
+      opacity: 1;
+    }
+
+    /* 底部固定按鈕區（固定高度，保證按鈕位置永不移動） */
+    .footer-action {
+      height: 84px;
+      padding: 0 24px 20px 24px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .action-btn {
+      width: 100%;
+      height: 56px;
+      border: none;
+      border-radius: 16px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(255, 138, 61, 0.3);
+      transition: background-color 0.15s, opacity 0.15s;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .action-btn:disabled {
+      background: #dfe6e9;
+      color: #b2bec3;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .action-btn.hidden-btn {
+      visibility: hidden;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <!-- 頂部固定資訊欄 -->
+    <div class="top-bar">
+      <div class="badge" id="progress-badge">題目：0 / 10</div>
+      <div class="badge timer-badge" id="timer-badge">時間：60 秒</div>
+    </div>
+
+    <!-- 中央主要遊戲區 -->
+    <div class="main-area">
+      <!-- 1. 開始畫面 -->
+      <div class="view active" id="start-view">
+        <div class="center-box">
+          <div class="hero-emoji">🍎🍌🍇</div>
+          <h1>水果串字大挑戰</h1>
+          <p class="desc">
+            共有 10 題水果英文串字題目，<br />
+            限時 60 秒內選出正確的缺少字母！
+          </p>
+        </div>
+      </div>
+
+      <!-- 2. 答題畫面 -->
+      <div class="view" id="quiz-view">
+        <div class="fruit-display">
+          <div class="fruit-icon" id="fruit-icon">🍎</div>
+          <div class="chinese-hint" id="chinese-hint">蘋果</div>
+        </div>
+
+        <div class="word-box" id="word-box">a _ p l e</div>
+
+        <div class="feedback-bar" id="feedback-bar"></div>
+
+        <div class="options-grid" id="options-grid">
+          <button class="option-btn" type="button">p</button>
+          <button class="option-btn" type="button">b</button>
+          <button class="option-btn" type="button">d</button>
+        </div>
+      </div>
+
+      <!-- 3. 結束畫面 -->
+      <div class="view" id="end-view">
+        <div class="center-box">
+          <div class="hero-emoji" id="end-emoji">🏆</div>
+          <h1 id="end-title">挑戰完成！</h1>
+          <div class="score-display" id="final-score">0 / 10 分</div>
+          <p class="desc" id="end-desc">太厲害了！繼續保持！</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部固定操作按鈕欄 -->
+    <div class="footer-action">
+      <button class="action-btn" id="main-action-btn" type="button">開始遊戲</button>
+    </div>
+  </div>
+
+  <script>
+    const FRUITS_BANK = [
+      { word: "apple", zh: "蘋果", icon: "🍎", missingIndex: 1, options: ["p", "b", "d"] },
+      { word: "banana", zh: "香蕉", icon: "🍌", missingIndex: 2, options: ["n", "m", "u"] },
+      { word: "orange", zh: "橙", icon: "🍊", missingIndex: 0, options: ["o", "a", "e"] },
+      { word: "grape", zh: "提子", icon: "🍇", missingIndex: 2, options: ["a", "e", "o"] },
+      { word: "lemon", zh: "檸檬", icon: "🍋", missingIndex: 1, options: ["e", "i", "a"] },
+      { word: "mango", zh: "芒果", icon: "🥭", missingIndex: 3, options: ["g", "q", "j"] },
+      { word: "peach", zh: "桃子", icon: "🍑", missingIndex: 2, options: ["a", "e", "u"] },
+      { word: "pear", zh: "梨子", icon: "🍐", missingIndex: 1, options: ["e", "a", "i"] },
+      { word: "cherry", zh: "車厘子", icon: "🍒", missingIndex: 0, options: ["c", "s", "k"] },
+      { word: "melon", zh: "蜜瓜", icon: "🍈", missingIndex: 2, options: ["l", "r", "i"] },
+      { word: "kiwi", zh: "奇異果", icon: "🥝", missingIndex: 0, options: ["k", "c", "g"] },
+      { word: "papaya", zh: "木瓜", icon: "🥭", missingIndex: 2, options: ["p", "b", "q"] },
+      { word: "coconut", zh: "椰子", icon: "🥥", missingIndex: 2, options: ["c", "k", "s"] },
+      { word: "avocado", zh: "牛油果", icon: "🥑", missingIndex: 3, options: ["c", "k", "g"] },
+      { word: "tomato", zh: "番茄", icon: "🍅", missingIndex: 2, options: ["m", "n", "w"] }
+    ];
+
+    const TOTAL_QUESTIONS = 10;
+    const TOTAL_TIME = 60;
+
+    let questions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let timeLeft = TOTAL_TIME;
+    let timerId = null;
+    let gameState = "START"; // START, PLAYING, ANSWERED, END
+
+    // DOM 元素
+    const progressBadge = document.getElementById("progress-badge");
+    const timerBadge = document.getElementById("timer-badge");
+    const startView = document.getElementById("start-view");
+    const quizView = document.getElementById("quiz-view");
+    const endView = document.getElementById("end-view");
+
+    const fruitIconEl = document.getElementById("fruit-icon");
+    const chineseHintEl = document.getElementById("chinese-hint");
+    const wordBoxEl = document.getElementById("word-box");
+    const feedbackBarEl = document.getElementById("feedback-bar");
+    const optionsGridEl = document.getElementById("options-grid");
+    const optionButtons = Array.from(optionsGridEl.querySelectorAll(".option-btn"));
+
+    const endEmojiEl = document.getElementById("end-emoji");
+    const endTitleEl = document.getElementById("end-title");
+    const finalScoreEl = document.getElementById("final-score");
+    const endDescEl = document.getElementById("end-desc");
+
+    const mainActionBtn = document.getElementById("main-action-btn");
+
+    // 洗牌工具函數
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // 切換畫面
+    function switchView(viewName) {
+      startView.classList.remove("active");
+      quizView.classList.remove("active");
+      endView.classList.remove("active");
+      if (viewName === "START") startView.classList.add("active");
+      if (viewName === "QUIZ") quizView.classList.add("active");
+      if (viewName === "END") endView.classList.add("active");
+    }
+
+    // 更新計時顯示
+    function updateTimerUI() {
+      timerBadge.textContent = `時間：${timeLeft} 秒`;
+      if (timeLeft <= 10 && gameState !== "END" && gameState !== "START") {
+        timerBadge.classList.add("urgent");
+      } else {
+        timerBadge.classList.remove("urgent");
+      }
+    }
+
+    // 開始遊戲
+    function startGame() {
+      questions = shuffle(FRUITS_BANK).slice(0, TOTAL_QUESTIONS);
+      currentIndex = 0;
+      score = 0;
+      timeLeft = TOTAL_TIME;
+      gameState = "PLAYING";
+
+      updateTimerUI();
+      switchView("QUIZ");
+      renderQuestion();
+
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        timeLeft--;
+        updateTimerUI();
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          updateTimerUI();
+          endGame(true);
+        }
+      }, 1000);
+    }
+
+    // 渲染單題
+    function renderQuestion() {
+      gameState = "PLAYING";
+      const q = questions[currentIndex];
+      progressBadge.textContent = `題目：${currentIndex + 1} / ${TOTAL_QUESTIONS}`;
+
+      fruitIconEl.textContent = q.icon;
+      chineseHintEl.textContent = q.zh;
+      feedbackBarEl.textContent = "";
+      feedbackBarEl.className = "feedback-bar";
+
+      // 顯示缺字單字
+      const chars = q.word.split("").map((ch, idx) => {
+        if (idx === q.missingIndex) {
+          return `<span class="blank">_</span>`;
+        }
+        return ch;
+      });
+      wordBoxEl.innerHTML = chars.join(" ");
+
+      // 渲染 3 個打亂順序的選項
+      const shuffledOptions = shuffle(q.options);
+      optionButtons.forEach((btn, idx) => {
+        const letter = shuffledOptions[idx];
+        btn.textContent = letter;
+        btn.dataset.letter = letter;
+        btn.disabled = false;
+        btn.className = "option-btn";
+      });
+
+      // 鎖定「下一題」按鈕直到作答
+      mainActionBtn.textContent = currentIndex === TOTAL_QUESTIONS - 1 ? "查看成績" : "下一題";
+      mainActionBtn.disabled = true;
+    }
+
+    // 處理作答
+    function handleOptionClick(selectedBtn) {
+      if (gameState !== "PLAYING") return;
+      gameState = "ANSWERED";
+
+      const q = questions[currentIndex];
+      const correctLetter = q.word[q.missingIndex];
+      const chosenLetter = selectedBtn.dataset.letter;
+      const isCorrect = chosenLetter === correctLetter;
+
+      if (isCorrect) {
+        score++;
+      }
+
+      // 鎖定所有選項並標示正誤
+      optionButtons.forEach((btn) => {
+        btn.disabled = true;
+        const letter = btn.dataset.letter;
+        if (letter === correctLetter) {
+          btn.classList.add("correct");
+        } else if (btn === selectedBtn && !isCorrect) {
+          btn.classList.add("wrong");
+        }
+      });
+
+      // 顯示完整串法
+      const fullChars = q.word.split("").map((ch, idx) => {
+        if (idx === q.missingIndex) {
+          const cls = isCorrect ? "filled-correct" : "filled-wrong";
+          return `<span class="${cls}">${correctLetter}</span>`;
+        }
+        return ch;
+      });
+      wordBoxEl.innerHTML = fullChars.join(" ");
+
+      // 顯示回饋文字
+      if (isCorrect) {
+        feedbackBarEl.textContent = `答對了！完整串法：${q.word}`;
+        feedbackBarEl.className = "feedback-bar feedback-correct";
+      } else {
+        feedbackBarEl.textContent = `答錯了，正確串法是：${q.word}`;
+        feedbackBarEl.className = "feedback-bar feedback-wrong";
+      }
+
+      // 啟用「下一題」按鈕
+      mainActionBtn.disabled = false;
+    }
+
+    // 結束遊戲
+    function endGame(isTimeout = false) {
+      clearInterval(timerId);
+      gameState = "END";
+      timerBadge.classList.remove("urgent");
+
+      switchView("END");
+      finalScoreEl.textContent = `${score} / ${TOTAL_QUESTIONS} 分`;
+
+      if (isTimeout) {
+        endEmojiEl.textContent = "⏰";
+        endTitleEl.textContent = "時間到！";
+        endDescEl.textContent = `你在 60 秒內答對了 ${score} 題，再挑戰一次吧！`;
+      } else {
+        if (score >= 9) {
+          endEmojiEl.textContent = "🏆";
+          endTitleEl.textContent = "太厲害了！";
+          endDescEl.textContent = "你是水果串字小達人！";
+        } else if (score >= 6) {
+          endEmojiEl.textContent = "🌟";
+          endTitleEl.textContent = "表現不錯！";
+          endDescEl.textContent = "繼續練習，一定可以拿滿分！";
+        } else {
+          endEmojiEl.textContent = "💪";
+          endTitleEl.textContent = "繼續加油！";
+          endDescEl.textContent = "多看幾次水果英文串法，再試一次！";
+        }
+      }
+
+      mainActionBtn.textContent = "重新開始";
+      mainActionBtn.disabled = false;
+    }
+
+    // 綁定選項事件
+    optionButtons.forEach((btn) => {
+      btn.addEventListener("click", () => handleOptionClick(btn));
+    });
+
+    // 綁定底部主按鈕事件
+    mainActionBtn.addEventListener("click", () => {
+      if (gameState === "START" || gameState === "END") {
+        startGame();
+      } else if (gameState === "ANSWERED") {
+        currentIndex++;
+        if (currentIndex < TOTAL_QUESTIONS) {
+          renderQuestion();
+        } else {
+          endGame(false);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
